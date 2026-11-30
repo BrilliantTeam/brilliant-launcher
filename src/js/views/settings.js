@@ -1374,6 +1374,22 @@ export function initSettings() {
         const notifier = window.__TAURI__?.notification;
         const askNotify = () => notifier?.isPermissionGranted().then((ok) => ok || notifier.requestPermission()).catch(() => {});
         $('#set-notify').addEventListener('change', (e) => { if (e.target.checked) askNotify(); });
+        const notifyHint = h('div', { class: 'notify-off', hidden: true },
+            h('p', { class: 'hint warn' }, '系統已關閉輝煌啟動器的通知，公告、管理員回覆與活動提醒都收不到。'),
+            h('button', { type: 'button', class: 'mc', onclick: async () => {
+                const result = await notifier?.requestPermission().catch(() => 'denied');
+                if (result !== 'granted') await api.open_notification_settings().catch(fail);
+                syncNotifyHint();
+            } }, '開啟通知'));
+        $('#set-notify').closest('.field').append(notifyHint);
+        const syncNotifyHint = async () => {
+            const granted = await (notifier?.isPermissionGranted() ?? Promise.resolve(true)).catch(() => true);
+            notifyHint.hidden = granted || !$('#set-notify').checked;
+        };
+        on('settings', syncNotifyHint);
+        $('#set-notify').addEventListener('change', () => setTimeout(syncNotifyHint, 300));
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNotifyHint(); });
+        syncNotifyHint();
         try {
             if (store.settings?.notifications !== false && !localStorage.getItem('brilliant.notifyAsked')) {
                 localStorage.setItem('brilliant.notifyAsked', '1');

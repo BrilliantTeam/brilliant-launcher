@@ -343,6 +343,7 @@ async function runShortcut() {
     if (action === 'play') $('#btn-play').click();
     else if (action === 'shards') $('#shard-pick').click();
     else if (action === 'news') $('#news-toggle').click();
+    else if (action === 'reports') myReportsDialog().catch(fail);
 }
 
 function initRailMore() {

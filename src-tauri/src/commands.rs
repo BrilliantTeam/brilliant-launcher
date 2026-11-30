@@ -728,6 +728,14 @@ pub async fn play_update(app: AppHandle, action: String) -> R<serde_json::Value>
 }
 
 #[tauri::command]
+pub async fn open_notification_settings(app: AppHandle) -> R<()> {
+    #[cfg(target_os = "android")]
+    crate::mobile::play_update(&app, "openNotificationSettings").await?;
+    let _ = app;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn check_update() -> R<modinject::LauncherInfo> {
     modinject::info().await
 }

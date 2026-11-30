@@ -108,26 +108,39 @@ function renderEvent() {
                 class: `mc ${on ? '' : 'primary'}`,
                 onclick: () => {
                     setReminders(on ? reminders().filter((id) => id !== e.id) : [...reminders(), e.id]);
-                    toast(on ? '已取消提醒' : `活動開始前 10 分鐘會通知你（啟動器要開著或${ANDROID ? '在背景執行' : '縮在系統匣'}）`);
+                    if (on) api.cancel_reminder({ key: `event:${e.id}` }).catch(() => {});
+                    else scheduleReminder(e);
+                    toast(on ? '已取消提醒' : ANDROID ? '活動開始前 10 分鐘會通知你' : '活動開始前 10 分鐘會通知你（啟動器要開著或縮在系統匣）');
                     renderEvent();
                 }
             }, on ? '已設定提醒' : '提醒我'),
             shard ? h('button', { type: 'button', class: 'mc', onclick: () => joinServer(shard.host, shard.label) }, `前往${shard.label}`) : null));
 }
 
+const reminderText = (e) => [`活動即將開始：${e.name}`, e.location ? `地點：${e.location}` : '打開輝煌啟動器看看詳情'];
+
+function scheduleReminder(e) {
+    const at = e.start - 10 * 60000;
+    if (!ANDROID || at <= Date.now()) return;
+    const [title, body] = reminderText(e);
+    api.schedule_reminder({ key: `event:${e.id}`, title, body, at }).catch(() => {});
+}
+
 async function refreshEvents() {
     const data = await api.site_json({ path: '/api/launcher/events' }).catch(() => null);
     if (Array.isArray(data?.events)) events = data.events;
+    for (const e of events) if (reminders().includes(e.id)) scheduleReminder(e);
     renderEvent();
     emit('events');
 }
 
 function remindEvents() {
+    if (ANDROID) return;
     const ids = reminders();
     for (const e of events) {
         const left = e.start - Date.now();
         if (ids.includes(e.id) && left <= 10 * 60000 && left > -30 * 60000) {
-            notifyOnce(`event:${e.id}`, `活動即將開始：${e.name}`, e.location ? `地點：${e.location}` : '打開輝煌啟動器看看詳情');
+            notifyOnce(`event:${e.id}`, ...reminderText(e));
         }
     }
 }

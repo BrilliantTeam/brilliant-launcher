@@ -20,6 +20,7 @@ class MainActivity : TauriActivity() {
     if (resources.configuration.smallestScreenWidthDp < 600) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     hideSystemBars()
     intent?.getStringExtra(SHORTCUT)?.let { pendingShortcut = it }
+    NotifyWorker.schedule(this)
   }
 
   override fun onNewIntent(intent: Intent) {

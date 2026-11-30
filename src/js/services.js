@@ -43,9 +43,9 @@ async function checkNews() {
     const newest = pages.flatMap((page) => page?.messages || []).sort((a, b) => b.time - a.time)[0];
     if (!newest) return;
     const seen = Number(store.settings?.lastAnnouncement || 0);
-    if (seen && newest.time > seen && store.settings?.notifications) {
-        const { titleOf } = await import('./views/news.js');
-        await api.notify_user({ title: '輝煌有新公告', body: titleOf(newest) }).catch(() => {});
+    if (seen && newest.time > seen && store.settings?.notifications && !ANDROID) {
+        const { titleOf, textOf } = await import('./views/news.js');
+        await api.notify_user({ title: '輝煌有新公告', body: textOf(newest).slice(0, 500) || titleOf(newest) }).catch(() => {});
     }
     if (newest.time > seen) await saveSettings({ lastAnnouncement: String(newest.time) }).catch(() => {});
 }

@@ -23,6 +23,14 @@ export function titleOf(message) {
     return '（附圖公告）';
 }
 
+export const textOf = (message) => (message.lines || [])
+    .filter((line) => line.k !== 'gap')
+    .map((line) => [line.k, runText(line.r || [], true).replace(/\s+/g, ' ').trim()])
+    .filter(([, text]) => text)
+    .filter(([kind], i, all) => kind !== 'small' || all.slice(0, i).some(([k]) => k !== 'small'))
+    .map(([, text]) => text)
+    .join('\n');
+
 const fmtDay = (ms) => {
     const date = new Date(ms);
     return `${date.getMonth() + 1}/${date.getDate()}`;

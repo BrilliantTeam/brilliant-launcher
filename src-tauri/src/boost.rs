@@ -174,12 +174,53 @@ pub fn system_info() -> SystemInfo {
 
 pub fn notify(app: &AppHandle, title: &str, body: &str) {
     use tauri_plugin_notification::NotificationExt;
-    let _ = app.notification().builder().title(title).body(body).show();
+    let _ = app.notification().builder().title(title).body(body).large_body(body).show();
 }
 
 #[tauri::command]
 pub fn notify_user(app: AppHandle, title: String, body: String) {
     notify(&app, &title, &body);
+}
+
+#[cfg(target_os = "android")]
+fn reminder_id(key: &str) -> i32 {
+    let hash = key.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193));
+    (hash & 0x7fff_ffff) as i32
+}
+
+#[tauri::command]
+pub fn schedule_reminder(app: AppHandle, key: String, title: String, body: String, at: i64) -> R<()> {
+    #[cfg(target_os = "android")]
+    {
+        use anyhow::Context;
+        use tauri_plugin_notification::{NotificationExt, Schedule};
+        let date = time::OffsetDateTime::from_unix_timestamp_nanos(at as i128 * 1_000_000).context("提醒時間不正確")?;
+        app.notification().cancel(vec![reminder_id(&key)]).ok();
+        app.notification()
+            .builder()
+            .id(reminder_id(&key))
+            .title(title)
+            .body(&body)
+            .large_body(body)
+            .schedule(Schedule::At { date, repeating: false, allow_while_idle: true })
+            .show()
+            .context("無法排定提醒")?;
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = (app, key, title, body, at);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn cancel_reminder(app: AppHandle, key: String) -> R<()> {
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_notification::NotificationExt;
+        app.notification().cancel(vec![reminder_id(&key)]).ok();
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = (app, key);
+    Ok(())
 }
 
 pub fn wants_packs(instance: &Instance, settings: &Settings) -> bool {

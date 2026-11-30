@@ -247,6 +247,8 @@ pub fn run() {
             skins::share_screenshot,
             boost::system_info,
             boost::notify_user,
+            boost::schedule_reminder,
+            boost::cancel_reminder,
             importer::import_sources,
             importer::import_into,
             importer::import_inspect,
@@ -265,6 +267,7 @@ pub fn run() {
             hotfix::hotfix_ok,
             hotfix::apply_hotfix,
             commands::play_update,
+            commands::open_notification_settings,
         ])
         .run(context)
         .expect("啟動 Tauri 失敗");

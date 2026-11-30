@@ -294,6 +294,17 @@ class GamePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Command
+  fun openNotificationSettings(invoke: Invoke) {
+    val intent = if (android.os.Build.VERSION.SDK_INT >= 26) {
+      Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, activity.packageName)
+    } else {
+      Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
+    }
+    activity.startActivity(intent)
+    invoke.resolve()
+  }
+
+  @Command
   fun installApk(invoke: Invoke) {
     try {
       val file = File(invoke.parseArgs(PathArgs::class.java).path)
