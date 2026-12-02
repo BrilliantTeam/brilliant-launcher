@@ -410,7 +410,7 @@ async fn update_from(app: &AppHandle, id: &str, link: &Link, pack_path: &Path, r
         inst.mc_version = prepared.mc;
         inst.loader = prepared.loader;
         inst.loader_version = prepared.loader_version;
-        crate::commands::update_instance(inst).await?;
+        crate::commands::update_instance(app.clone(), inst).await?;
     }
     save(id, &Link { source, parts: link.parts.clone(), files: entries }).await?;
     Ok(summary)

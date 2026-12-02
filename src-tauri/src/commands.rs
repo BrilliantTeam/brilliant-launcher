@@ -96,8 +96,11 @@ pub async fn stage_picked(app: AppHandle, uri: String) -> R<String> {
 }
 
 #[tauri::command]
-pub async fn save_settings(settings: Settings) -> R<Settings> {
+pub async fn save_settings(app: AppHandle, settings: Settings) -> R<Settings> {
     let before = config::load_settings().await;
+    if !crate::advanced::confirm_exec(&app, &crate::advanced::settings_exec_changes(&before, &settings), "這次儲存").await {
+        bail!("已取消變更執行設定");
+    }
     if before.autostart != settings.autostart {
         crate::extras::set_autostart(settings.autostart)?;
     }
@@ -475,8 +478,11 @@ pub async fn prefetch_upgrade(app: AppHandle, id: String, mc: String) -> R<()> {
 }
 
 #[tauri::command]
-pub async fn update_instance(updated: Instance) -> R<()> {
+pub async fn update_instance(app: AppHandle, updated: Instance) -> R<()> {
     let current = instance::get(&updated.id).await?;
+    if !crate::advanced::confirm_exec(&app, &crate::advanced::instance_exec_changes(&current, &updated), &format!("實例「{}」的這次儲存", current.name)).await {
+        bail!("已取消變更執行設定");
+    }
     let mut updated = updated;
     updated.name = updated.name.trim().to_string();
     if updated.name.is_empty() {
@@ -708,7 +714,7 @@ pub fn update_suffix(kind: &str) -> Option<&'static str> {
 }
 
 fn update_file_ok(file: &str) -> bool {
-    update_suffix(update_kind()).is_some_and(|suffix| modinject::safe_file_name(file, "BrilliantLauncher_", suffix))
+    update_suffix(update_kind()).is_some_and(|suffix| modinject::safe_file_name(file, "BrilliantLauncher_", suffix)) && !stale_update(file, env!("CARGO_PKG_VERSION"))
 }
 
 #[tauri::command]
@@ -756,7 +762,9 @@ mod update_tests {
         assert_eq!(update_suffix("android"), Some("_arm64.apk"));
         assert_eq!(update_suffix(""), None);
         if cfg!(target_os = "windows") {
-            assert!(update_file_ok("BrilliantLauncher_1.0.27_x64-setup.exe"));
+            assert!(update_file_ok("BrilliantLauncher_99.0.0_x64-setup.exe"));
+            assert!(!update_file_ok("BrilliantLauncher_1.0.27_x64-setup.exe"), "舊版即使簽章合法也不能被當成更新安裝");
+            assert!(!update_file_ok(&format!("BrilliantLauncher_{}_x64-setup.exe", env!("CARGO_PKG_VERSION"))), "同版本不重裝");
             assert!(!update_file_ok("BrilliantLauncher_1.0.27_universal.app.tar.gz"));
             assert!(!update_file_ok("BrilliantLauncher_../x64-setup.exe"));
         }
@@ -1014,7 +1022,7 @@ pub struct ImportSummary {
 
 #[tauri::command]
 pub async fn import_config(app: AppHandle, path: String) -> R<ImportSummary> {
-    let crate::advanced::ImportOutcome { added, skipped, settings, mut notes, web, game, source_platform } = crate::advanced::import_config(&path).await?;
+    let crate::advanced::ImportOutcome { added, skipped, settings, mut notes, web, game, source_platform } = crate::advanced::import_config(&app, &path).await?;
     if let Some(game) = game {
         #[cfg(target_os = "android")]
         match crate::mobile::import_game_settings(&app, &game).await {

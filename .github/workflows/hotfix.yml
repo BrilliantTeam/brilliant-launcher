@@ -9,10 +9,11 @@ permissions:
 
 jobs:
   hotfix:
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - name: 簽出儲存庫
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -26,7 +27,7 @@ jobs:
         run: node .github/sign-release.mjs release SIGNATURES-hotfix.json
 
       - name: 發佈 Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ github.ref_name }}
           name: 輝煌啟動器 v${{ steps.pack.outputs.version }} 介面修正 #${{ steps.pack.outputs.build }}

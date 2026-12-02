@@ -906,6 +906,18 @@ export async function importPack(targetId = null, dropped = null) {
         parts = boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value);
         if (!parts.length) return toast('沒有勾選任何內容', 'warn');
     }
+    const outside = await api.mrpack_outside({ path }).catch(() => []);
+    if (outside.length) {
+        const ok = await dialog({
+            title: '模組包含有非商店來源的檔案',
+            content: h('div', {},
+                h('p', {}, '以下檔案不是從 Modrinth 或 CurseForge 下載，輝煌啟動器無法確認它們的安全性。模組會在遊戲啟動時執行，請只在信任模組包來源時繼續。'),
+                h('ul', { class: 'outside-files' }, ...outside.slice(0, 12).map((item) => h('li', {}, item))),
+                outside.length > 12 ? h('p', { class: 'hint' }, `還有 ${outside.length - 12} 個檔案未列出。`) : null),
+            buttons: [{ label: '取消', value: false }, { label: '仍要匯入', value: true }]
+        });
+        if (ok !== true) return;
+    }
     const task = progressToast(`匯入「${path.split(/[\\/]/).pop()}」`);
     const stop = await listen('launcher://progress', (p) => { if (p.stage === 'import') task.set(p); });
     let result;

@@ -374,6 +374,22 @@ pub async fn prepare(app: &AppHandle, path: &Path, parts: Option<&[String]>) -> 
     Ok(Prepared { name: index.name, mc, loader, loader_version, files, skipped, blocked })
 }
 
+fn outside_sources(index: &Index, overrides: &[(PathBuf, Vec<u8>)]) -> Vec<String> {
+    let store = |url: &str| url.starts_with("https://cdn.modrinth.com/") || crate::curseforge::cdn(url);
+    let downloads = index.files.iter().filter_map(|f| {
+        let url = f.downloads.iter().find(|u| allowed_url(u))?;
+        (!store(url)).then(|| format!("{}（{}）", f.path, url.split('/').nth(2).unwrap_or_default()))
+    });
+    let bundled = overrides.iter().filter(|(rel, _)| part_of(rel) == "mods").map(|(rel, _)| format!("{}（模組包內附）", rel_key(rel)));
+    downloads.chain(bundled).collect()
+}
+
+#[tauri::command]
+pub async fn mrpack_outside(path: String) -> R<Vec<String>> {
+    let (index, _, overrides) = tokio::task::spawn_blocking(move || read_pack(Path::new(&path))).await.context("讀取模組包中斷")??;
+    Ok(outside_sources(&index, &overrides))
+}
+
 #[tauri::command]
 pub async fn mrpack_import(app: AppHandle, state: State<'_, AppState>, path: String, target: Option<String>, parts: Option<Vec<String>>) -> R<Imported> {
     let Prepared { name, mc, loader, loader_version, files, skipped, blocked } = prepare(&app, Path::new(&path), parts.as_deref()).await?;
@@ -490,6 +506,18 @@ async fn write_pack(app: &AppHandle, game: &Path, jobs: Vec<DlFile>, overrides: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_files_from_outside_the_stores() {
+        let index: Index = serde_json::from_value(json!({ "files": [
+            { "path": "mods/a.jar", "hashes": {}, "downloads": ["https://cdn.modrinth.com/data/x/a.jar"] },
+            { "path": "mods/b.jar", "hashes": {}, "downloads": ["https://edge.forgecdn.net/files/1/2/b.jar"] },
+            { "path": "mods/c.jar", "hashes": {}, "downloads": ["https://github.com/someone/repo/releases/download/1/c.jar"] },
+            { "path": "mods/d.jar", "hashes": {}, "downloads": ["https://evil.example/d.jar"] }
+        ] })).unwrap();
+        let overrides = vec![(PathBuf::from("mods/e.jar"), vec![]), (PathBuf::from("config/e.toml"), vec![])];
+        assert_eq!(outside_sources(&index, &overrides), vec!["mods/c.jar（github.com）", "mods/e.jar（模組包內附）"]);
+    }
 
     #[tokio::test]
     #[ignore]

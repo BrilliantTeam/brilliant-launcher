@@ -160,6 +160,7 @@ pub fn run() {
             commands::set_mod_profiles,
             mrpack::profile_export,
             mrpack::mrpack_import,
+            mrpack::mrpack_outside,
             modpack::pack_info,
             modpack::pack_check,
             modpack::pack_update,

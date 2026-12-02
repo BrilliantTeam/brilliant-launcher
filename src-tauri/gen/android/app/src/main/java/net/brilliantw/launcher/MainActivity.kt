@@ -8,6 +8,9 @@ import android.system.Os
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -19,13 +22,36 @@ class MainActivity : TauriActivity() {
     super.onCreate(savedInstanceState)
     if (resources.configuration.smallestScreenWidthDp < 600) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     hideSystemBars()
-    intent?.getStringExtra(SHORTCUT)?.let { pendingShortcut = it }
+    shortcutOf(intent)?.let { pendingShortcut = it }
     NotifyWorker.schedule(this)
+    publishPlayShortcut()
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    intent.getStringExtra(SHORTCUT)?.let { pendingShortcut = it }
+    shortcutOf(intent)?.let { pendingShortcut = it }
+  }
+
+  private fun shortcutOf(intent: Intent?): String? {
+    val action = intent?.getStringExtra(SHORTCUT) ?: return null
+    return if (action != "play" || intent.getStringExtra(TOKEN) == playToken()) action else null
+  }
+
+  private fun playToken(): String {
+    val prefs = getSharedPreferences("brilliant_shortcuts", MODE_PRIVATE)
+    return prefs.getString("play", null) ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("play", it).apply() }
+  }
+
+  private fun publishPlayShortcut() {
+    val open = Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(SHORTCUT, "play").putExtra(TOKEN, playToken())
+    val shortcut = ShortcutInfoCompat.Builder(this, "quick_play")
+      .setShortLabel(getString(R.string.shortcut_play))
+      .setLongLabel(getString(R.string.shortcut_play_long))
+      .setIcon(IconCompat.createWithResource(this, R.drawable.shortcut_play))
+      .setIntent(open)
+      .setRank(0)
+      .build()
+    runCatching { ShortcutManagerCompat.pushDynamicShortcut(this, shortcut) }
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -58,6 +84,7 @@ class MainActivity : TauriActivity() {
 
   companion object {
     const val SHORTCUT = "shortcut"
+    const val TOKEN = "shortcut_token"
     @Volatile var pendingShortcut: String? = null
   }
 }

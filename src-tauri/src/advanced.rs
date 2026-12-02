@@ -836,7 +836,45 @@ pub fn fit_memory(mb: u32, total_mb: u64) -> u32 {
     }
 }
 
-pub async fn import_config(path: &str) -> R<ImportOutcome> {
+fn exec_changes(pairs: &[(&'static str, &str, &str)]) -> Vec<&'static str> {
+    pairs.iter().filter(|(_, old, new)| !new.trim().is_empty() && old.trim() != new.trim()).map(|(label, _, _)| *label).collect()
+}
+
+pub fn settings_exec_changes(old: &Settings, new: &Settings) -> Vec<&'static str> {
+    exec_changes(&[
+        ("啟動包裝指令", &old.wrapper, &new.wrapper),
+        ("啟動前指令", &old.pre_launch_cmd, &new.pre_launch_cmd),
+        ("結束後指令", &old.post_exit_cmd, &new.post_exit_cmd),
+        ("自訂 Java 路徑", &old.java_path, &new.java_path),
+        ("JVM 參數", &old.jvm_args, &new.jvm_args),
+        ("環境變數", &old.env_vars, &new.env_vars),
+    ])
+}
+
+pub fn instance_exec_changes(old: &Instance, new: &Instance) -> Vec<&'static str> {
+    exec_changes(&[
+        ("啟動包裝指令", &old.wrapper, &new.wrapper),
+        ("自訂 Java 路徑", &old.java_path, &new.java_path),
+        ("JVM 參數", &old.jvm_args, &new.jvm_args),
+        ("環境變數", &old.env_vars, &new.env_vars),
+    ])
+}
+
+pub async fn confirm_exec(app: &AppHandle, labels: &[&str], subject: &str) -> bool {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    if labels.is_empty() {
+        return true;
+    }
+    let dialog = app
+        .dialog()
+        .message(format!("{subject}會變更這些讓啟動器在開始遊戲時執行程式的設定：{}。\n\n只有在你自己做這個變更時才按「允許」；如果你沒有操作，請按「取消」。", labels.join("、")))
+        .title("確認變更執行設定")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("允許".into(), "取消".into()));
+    tokio::task::spawn_blocking(move || dialog.blocking_show()).await.unwrap_or(false)
+}
+
+pub async fn import_config(app: &AppHandle, path: &str) -> R<ImportOutcome> {
     let file = std::fs::File::open(path).with_context(|| format!("無法開啟 {path}"))?;
     let mut archive = zip::ZipArchive::new(file).context("這不是輝煌啟動器匯出的設定檔")?;
     let root = paths::root();
@@ -899,7 +937,7 @@ pub async fn import_config(path: &str) -> R<ImportOutcome> {
     if let Some(json) = settings_json {
         let mut imported: Settings = serde_json::from_str(&json).context("設定內容損毀")?;
         let current = crate::config::load_settings().await;
-        imported.selected_account = current.selected_account;
+        imported.selected_account = current.selected_account.clone();
         imported.autostart = current.autostart;
         imported.hardware_tuned = current.hardware_tuned;
         let fitted = fit_memory(imported.memory_mb, total_mb);
@@ -919,14 +957,19 @@ pub async fn import_config(path: &str) -> R<ImportOutcome> {
             if !cleared.is_empty() {
                 notes.push(format!("設定來自其他作業系統，已清除不適用的{}", cleared.join("、")));
             }
-        } else {
-            let kept: Vec<&str> = [("啟動包裝指令", &imported.wrapper), ("啟動前指令", &imported.pre_launch_cmd), ("結束後指令", &imported.post_exit_cmd)]
-                .into_iter()
-                .filter(|(_, v)| !v.trim().is_empty())
-                .map(|(label, _)| label)
-                .collect();
-            if !kept.is_empty() {
-                notes.push(format!("設定裡有{}，會在開始遊戲時執行；如果不是你自己設定的，請到「設定」的「啟動流程」與「進階」清除", kept.join("、")));
+        }
+        let changed = settings_exec_changes(&current, &imported);
+        if !changed.is_empty() {
+            if confirm_exec(app, &changed, "匯入的設定").await {
+                notes.push(format!("已套用匯入的{}，會在開始遊戲時生效", changed.join("、")));
+            } else {
+                imported.wrapper = current.wrapper.clone();
+                imported.pre_launch_cmd = current.pre_launch_cmd.clone();
+                imported.post_exit_cmd = current.post_exit_cmd.clone();
+                imported.java_path = current.java_path.clone();
+                imported.jvm_args = current.jvm_args.clone();
+                imported.env_vars = current.env_vars.clone();
+                notes.push(format!("沒有套用匯入的{}，維持原本的設定", changed.join("、")));
             }
         }
         imported.background = relocate(&imported.background, source_root.as_deref());
@@ -947,6 +990,7 @@ pub async fn import_config(path: &str) -> R<ImportOutcome> {
     }
     let existing: Vec<String> = crate::instance::list().await.into_iter().map(|i| i.id).collect();
     let (mut added, mut skipped) = (0, 0);
+    let mut allow_instance_exec: Option<bool> = None;
     for (id, json) in instances {
         if existing.contains(&id) {
             skipped += 1;
@@ -963,11 +1007,22 @@ pub async fn import_config(path: &str) -> R<ImportOutcome> {
         if !same_os && !instance.wrapper.trim().is_empty() {
             instance.wrapper.clear();
             notes.push(format!("「{}」的啟動包裝指令來自其他作業系統，已清除", instance.name));
-        } else if !instance.wrapper.trim().is_empty() {
-            notes.push(format!("「{}」設有啟動包裝指令，會在開始遊戲時執行；如果不是你自己設定的，請到實例設定清除", instance.name));
         }
         if !instance.java_path.is_empty() && !Path::new(&instance.java_path).is_file() {
             instance.java_path = String::new();
+        }
+        let changed = instance_exec_changes(&Instance::default(), &instance);
+        if !changed.is_empty() {
+            if allow_instance_exec.is_none() {
+                allow_instance_exec = Some(confirm_exec(app, &changed, "匯入的實例").await);
+            }
+            if allow_instance_exec == Some(false) {
+                instance.wrapper.clear();
+                instance.java_path.clear();
+                instance.jvm_args.clear();
+                instance.env_vars.clear();
+                notes.push(format!("「{}」沒有套用匯入的{}", instance.name, changed.join("、")));
+            }
         }
         std::fs::create_dir_all(paths::game_dir(&instance.id))?;
         crate::instance::save(&instance).await?;
@@ -1106,6 +1161,20 @@ pub fn create_shortcut(instance: &Instance, join: Option<String>) -> R<PathBuf> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exec_setting_changes_need_confirmation() {
+        let old = Settings { jvm_args: "-Xss4m".into(), ..Default::default() };
+        let mut new = Settings { jvm_args: "-Xss4m ".into(), ..Default::default() };
+        assert!(settings_exec_changes(&old, &new).is_empty(), "只差空白不算變更");
+        new.pre_launch_cmd = "calc.exe".into();
+        new.jvm_args = "-javaagent:x.jar".into();
+        assert_eq!(settings_exec_changes(&old, &new), vec!["啟動前指令", "JVM 參數"]);
+        assert!(settings_exec_changes(&new, &old).iter().all(|l| *l == "JVM 參數"), "清空不需要確認，只有改成新值才要");
+        let inst = Instance { wrapper: "gamemoderun".into(), ..Default::default() };
+        assert_eq!(instance_exec_changes(&Instance::default(), &inst), vec!["啟動包裝指令"]);
+        assert!(instance_exec_changes(&inst, &inst).is_empty());
+    }
 
     #[test]
     fn config_paths_move_between_devices() {

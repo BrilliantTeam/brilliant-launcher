@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut android:shortcutId="play" android:enabled="true" android:icon="@drawable/shortcut_play" android:shortcutShortLabel="@string/shortcut_play" android:shortcutLongLabel="@string/shortcut_play_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="net.brilliantw.launcher" android:targetClass="net.brilliantw.launcher.MainActivity">
-            <extra android:name="shortcut" android:value="play" />
-        </intent>
-    </shortcut>
     <shortcut android:shortcutId="shards" android:enabled="true" android:icon="@drawable/shortcut_shards" android:shortcutShortLabel="@string/shortcut_shards" android:shortcutLongLabel="@string/shortcut_shards_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="net.brilliantw.launcher" android:targetClass="net.brilliantw.launcher.MainActivity">
             <extra android:name="shortcut" android:value="shards" />
