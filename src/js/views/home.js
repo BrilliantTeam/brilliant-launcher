@@ -281,6 +281,15 @@ export async function forceStop(instance) {
 async function play(relogged = false, join = null) {
     const instance = selectedInstance();
     if (!instance) return;
+    if (!store.accounts.length) {
+        const go = await dialog({
+            title: '請先登入帳號',
+            content: h('p', {}, '開始遊戲前要先登入帳號。正版玩家請用「微軟正版登入」。'),
+            buttons: [{ label: '稍後', value: null }, { label: '登入帳號', value: true, kind: 'primary' }]
+        });
+        if (go) location.hash = '#accounts';
+        return;
+    }
     if (busy && relogged !== true) return toast('正在準備遊戲，請等這次完成', 'warn');
 
     if (isRunning(instance.id)) {
