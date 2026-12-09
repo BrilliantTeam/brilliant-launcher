@@ -139,7 +139,7 @@ jobs:
       - name: 讀取指定的手機執行層版本
         id: runtime
         run: |
-          sha=$(tr -d '[:space:]' < .github/mobile-runtime.ref)
+          sha=$(tr -cd '0-9a-f' < .github/mobile-runtime.ref)
           if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::.github/mobile-runtime.ref 要寫完整的 40 字元 commit"
             exit 1
