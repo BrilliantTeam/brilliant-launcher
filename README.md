@@ -4,7 +4,7 @@
 
 下載：<https://www.brilliantw.net/launcher/>
 
-支援 Windows、macOS、Linux 與 Android。Android 版目前在 Google Play 封閉測試，只開放受邀玩家。
+支援 Windows、macOS、Linux 與 Android。Android 版請到 [Google Play](https://play.google.com/store/apps/details?id=net.brilliantw.launcher) 下載。
 
 ## 功能
 
