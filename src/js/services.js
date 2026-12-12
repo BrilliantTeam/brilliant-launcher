@@ -75,7 +75,7 @@ async function checkUpgrade() {
         upgradeReady.add(key);
         api.prefetch_upgrade({ id: instance.id, mc: target }).catch(() => upgradeReady.delete(key));
     }
-    await notifyOnce(`upgrade:${target}`, `輝煌已更新到 Minecraft ${target}`, '打開啟動器，一鍵把你的實例升級到新版本。');
+    await notifyOnce(`upgrade:${target}`, `輝煌已開放 Minecraft ${target} 連線`, '打開啟動器，一鍵把你的實例升級到新版本。');
 }
 
 async function tuneHardware() {
