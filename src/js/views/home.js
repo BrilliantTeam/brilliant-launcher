@@ -199,7 +199,7 @@ function renderUpgrade(instance) {
     if (box.hidden) return;
     clear(box).append(
         h('div', { class: 'grow' },
-            h('b', {}, `伺服器已更新到 Minecraft ${target}`),
+            h('b', {}, `輝煌已開放 Minecraft ${target} 連線`),
             h('small', {}, `「${instance.name}」還在 ${instance.mcVersion}，一鍵升級並自動更新模組。`)),
         h('button', { type: 'button', class: 'mc primary', onclick: () => upgradeFlow(instance, target) }, '一鍵升級'),
         h('button', { type: 'button', class: 'mc icon-btn', title: '稍後', 'aria-label': '稍後', onclick: () => { dismissed.add(`${instance.id}:${target}`); renderUpgrade(instance); } }, icon('close')));
