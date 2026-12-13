@@ -270,6 +270,16 @@ pub fn run() {
             commands::play_update,
             commands::open_notification_settings,
         ])
-        .run(context)
-        .expect("啟動 Tauri 失敗");
+        .build(context)
+        .expect("啟動 Tauri 失敗")
+        .run(|_app, _event| {
+            #[cfg(target_os = "android")]
+            if let tauri::RunEvent::Exit = _event {
+                extern "C" {
+                    fn _exit(code: i32) -> !;
+                }
+                _app.cleanup_before_exit();
+                unsafe { _exit(0) }
+            }
+        });
 }

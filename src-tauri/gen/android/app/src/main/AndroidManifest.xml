@@ -40,6 +40,10 @@
             android:name=".DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name="app.tauri.notification.LocalNotificationRestoreReceiver"
+            android:directBootAware="false"
+            tools:replace="android:directBootAware" />
 
         <provider
           android:name="androidx.core.content.FileProvider"
