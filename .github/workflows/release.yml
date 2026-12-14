@@ -211,6 +211,7 @@ jobs:
         working-directory: src-tauri
         env:
           BRILLIANT_PLAY: '1'
+          CARGO_PROFILE_RELEASE_STRIP: debuginfo
           ORG_GRADLE_PROJECT_brilliantRuntimeDir: ${{ github.workspace }}/runtime
           BRILLIANT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           BRILLIANT_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

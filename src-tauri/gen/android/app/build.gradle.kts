@@ -20,6 +20,7 @@ fun versionCodeOf(version: String): Int {
 
 android {
     compileSdk = 36
+    ndkVersion = "27.3.13750724"
     namespace = "net.brilliantw.launcher"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -51,6 +52,7 @@ android {
             if (providers.gradleProperty("brilliantDev").isPresent) isDebuggable = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "proguard-tauri.pro")
             signingConfig = signingConfigs.getByName("release")
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
     }
     kotlinOptions {
