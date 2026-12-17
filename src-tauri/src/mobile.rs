@@ -141,7 +141,16 @@ pub async fn stop_game(app: &AppHandle) {
     let _ = call(app, "stopGame", json!({})).await;
 }
 
-pub async fn run_installer(app: &AppHandle, mc: &str, jar: &std::path::Path, target: &std::path::Path, log: &std::path::Path) -> R<bool> {
+async fn installer_running(app: &AppHandle) -> bool {
+    call(app, "installerRunning", json!({})).await.ok().and_then(|v| v["running"].as_bool()).unwrap_or(false)
+}
+
+pub async fn run_installer(app: &AppHandle, mc: &str, jar: &std::path::Path, target: &std::path::Path, log: &std::path::Path, name: &str) -> R<bool> {
+    let _keep_alive = KeepAlive::new(app);
+    if installer_running(app).await {
+        let _ = call(app, "stopInstaller", json!({})).await;
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
     let _ = std::fs::remove_file(log);
     let java_args = format!("-Djava.awt.headless=true -jar {} --installClient {}", jar.display(), target.display());
     call(app, "runInstaller", json!({ "versionId": mc, "javaArgs": java_args })).await.context("無法啟動載入器安裝程式")?;
@@ -159,9 +168,10 @@ pub async fn run_installer(app: &AppHandle, mc: &str, jar: &std::path::Path, tar
     let mut started = false;
     for second in 0..1800 {
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        crate::net::emit_stage(app, "loader", &format!("{name}（第一次需要幾分鐘，已經過 {}:{:02}）", (second + 1) / 60, (second + 1) % 60));
         if let Some(ok) = outcome() {
             for _ in 0..20 {
-                if !call(app, "installerRunning", json!({})).await.map(|v| v["running"].as_bool().unwrap_or(false)).unwrap_or(false) {
+                if !installer_running(app).await {
                     return Ok(ok);
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(1)).await;
@@ -169,8 +179,7 @@ pub async fn run_installer(app: &AppHandle, mc: &str, jar: &std::path::Path, tar
             let _ = call(app, "stopInstaller", json!({})).await;
             return Ok(ok);
         }
-        let running = call(app, "installerRunning", json!({})).await.map(|v| v["running"].as_bool().unwrap_or(false)).unwrap_or(false);
-        if running {
+        if installer_running(app).await {
             started = true;
         } else if started {
             return Ok(done());

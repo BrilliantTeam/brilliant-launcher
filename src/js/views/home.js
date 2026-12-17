@@ -250,6 +250,7 @@ function setProgress({ label, doneFiles, totalFiles, doneBytes, totalBytes }) {
 
 const STAGE_TEXT = {
     version: '解析版本',
+    loader: '安裝載入器',
     libraries: '下載函式庫',
     assets: '下載資源檔',
     java: '下載 Java 執行環境',

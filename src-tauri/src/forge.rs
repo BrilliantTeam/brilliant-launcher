@@ -163,12 +163,12 @@ pub async fn install(app: &AppHandle, loader: &str, mc: &str, version: &str, mir
     if !profiles.is_file() {
         net::write_file(&profiles, br#"{"profiles":{}}"#, false).await?;
     }
-    net::emit_stage(app, "loader", &format!("安裝 {} {version}（第一次需要幾分鐘）", display(loader)));
+    net::emit_stage(app, "loader", &format!("{} {version}（第一次需要幾分鐘）", display(loader)));
     #[cfg(target_os = "android")]
     let (ok, log) = {
         let _ = base;
         let log = paths::root().join("latestlog.txt");
-        let ok = crate::mobile::run_installer(app, mc, &jar, &root, &log).await?;
+        let ok = crate::mobile::run_installer(app, mc, &jar, &root, &log, &format!("{} {version}", display(loader))).await?;
         if !ok {
             let _ = std::fs::remove_file(paths::version_json(&id));
         }
