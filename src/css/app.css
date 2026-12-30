@@ -1277,7 +1277,13 @@ button[data-pending] { opacity: 0.6; }
 .event-card { display: grid; gap: 4px; padding: 10px 12px; }
 .event-head { display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--fs, 1)); color: var(--accent-text); }
 .event-head .ico { width: 14px; height: 14px; }
-.event-name { padding: 0; font: inherit; font-size: calc(15px * var(--fs, 1)); font-weight: 700; text-align: left; color: var(--glass-ink); cursor: pointer; background: none; border: 0; }
+.event-head .grow { flex: 1 1 auto; }
+.event-nav { display: flex; align-items: center; gap: 2px; color: var(--glass-dim); }
+.event-nav button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; color: var(--glass-ink); cursor: pointer; background: none; border: 0; }
+.event-nav button:hover { color: var(--accent-text); }
+.event-nav .prev .ico { transform: rotate(90deg); }
+.event-nav .next .ico { transform: rotate(-90deg); }
+.event-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; font: inherit; font-size: calc(15px * var(--fs, 1)); font-weight: 700; text-align: left; color: var(--glass-ink); cursor: pointer; background: none; border: 0; }
 .event-name:hover { color: var(--accent-text); }
 .event-time { font-size: calc(12px * var(--fs, 1)); color: var(--glass-dim); }
 .event-actions { display: flex; gap: 6px; margin-top: 4px; }
