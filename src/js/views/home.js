@@ -26,6 +26,7 @@ const shardOf = (host) => SHARDS.find((shard) => shard.host === host) ?? null;
 const REMIND_KEY = 'eventReminders';
 let restarts = {};
 let events = [];
+let eventIndex = 0;
 
 export const upcomingEvent = () => events.find((ev) => ev.active || ev.start > Date.now()) ?? null;
 
@@ -93,13 +94,24 @@ async function showEvent(e) {
 
 function renderEvent() {
     const box = $('#event-card');
-    const e = events.find((ev) => ev.active || ev.start > Date.now());
-    box.hidden = !e;
-    if (!e) return;
+    const list = events.filter((ev) => ev.active || ev.start > Date.now());
+    box.hidden = !list.length;
+    if (!list.length) return;
+    eventIndex = Math.min(eventIndex, list.length - 1);
+    const e = list[eventIndex];
+    const step = (by) => {
+        eventIndex = (eventIndex + by + list.length) % list.length;
+        renderEvent();
+        box.querySelector(by < 0 ? '.event-nav .prev' : '.event-nav .next')?.focus();
+    };
     const on = reminders().includes(e.id);
     const shard = shardIn(`${e.location} ${e.name}`);
     clear(box).append(
-        h('div', { class: 'event-head' }, icon('gift'), e.active ? '活動進行中' : '即將舉行的活動'),
+        h('div', { class: 'event-head' }, icon('gift'), h('span', { class: 'grow' }, e.active ? '活動進行中' : '即將舉行的活動'),
+            list.length > 1 ? h('div', { class: 'event-nav' },
+                h('button', { type: 'button', class: 'prev', title: '上一個活動', 'aria-label': '上一個活動', onclick: () => step(-1) }, icon('chevron-down')),
+                h('span', {}, `${eventIndex + 1}／${list.length}`),
+                h('button', { type: 'button', class: 'next', title: '下一個活動', 'aria-label': '下一個活動', onclick: () => step(1) }, icon('chevron-down'))) : null),
         h('button', { type: 'button', class: 'event-name', title: '查看活動詳情', onclick: () => showEvent(e) }, e.name),
         h('div', { class: 'event-time' }, `${eventTime(e)}${e.location ? `｜${e.location}` : ''}`),
         h('div', { class: 'event-actions' },
