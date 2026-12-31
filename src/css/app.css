@@ -1073,6 +1073,11 @@ dialog .toolbar button.mc { display: inline-flex; align-items: center; gap: 6px;
 .session.ok { color: var(--success); }
 .session.bad { color: var(--danger); }
 .session .ico { width: 16px; height: 16px; }
+.service-status { display: flex; gap: 12px; margin-left: auto; font-size: calc(12px * var(--fs, 1)); color: var(--text-subtle); }
+.service-status > span { display: inline-flex; align-items: center; gap: 4px; }
+.service-status .ok .ico { color: var(--success); }
+.service-status .bad { color: var(--danger); }
+.service-status .ico { width: 14px; height: 14px; }
 .session button { margin-left: 8px; }
 .look .toolbar button.mc, .account-panel .toolbar button.mc, #view-accounts .toolbar button.mc { display: inline-flex; align-items: center; gap: 6px; }
 .capes { display: flex; flex-wrap: wrap; gap: 8px; }
