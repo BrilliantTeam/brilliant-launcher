@@ -617,6 +617,24 @@ export async function refreshSessions() {
     }
 }
 
+const SERVICES = [['mojang', 'Mojang'], ['xbox', 'Xbox']];
+const SERVICE_TEXT = { ok: ['check', '正常'], issue: ['warning-box', '部分異常'], down: ['warning-box', '無法連線'] };
+let serviceAt = 0;
+
+async function renderServices() {
+    if (Date.now() - serviceAt < 120_000) return;
+    serviceAt = Date.now();
+    const data = await api.site_json({ path: '/api/launcher/service-status' }).catch(() => null);
+    const shown = SERVICES.filter(([id]) => SERVICE_TEXT[data?.services?.[id]]);
+    $('#service-status')?.remove();
+    if (!shown.length) return;
+    $('#btn-login-msa').parentElement.append(h('div', { id: 'service-status', class: 'service-status', role: 'status', title: '由輝煌官網每兩分鐘檢查一次，僅供參考' },
+        ...shown.map(([id, name]) => {
+            const state = data.services[id];
+            return h('span', { class: state === 'ok' ? 'ok' : 'bad' }, icon(SERVICE_TEXT[state][0]), h('span', {}, name), SERVICE_TEXT[state][1]);
+        })));
+}
+
 let viewerName = '';
 
 export function initAccounts() {
@@ -631,6 +649,7 @@ export function initAccounts() {
         const shown = document.body.dataset.view === 'accounts';
         if (viewer) viewer.renderPaused = !shown;
         if (shown && panelStale) renderPanel();
+        if (shown) renderServices();
     }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
     render();
 }
